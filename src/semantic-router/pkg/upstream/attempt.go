@@ -67,7 +67,7 @@ func (c *call) try(ctx context.Context) (*Response, *Error) {
 		release()
 		return nil, failure
 	}
-	ep := c.cluster.pickAvoiding(c.tried, c.telemetry)
+	ep := c.cluster.pickForSession(sessionOf(c.req.Header), c.tried, c.telemetry)
 	if ep == nil {
 		release()
 		failure := &Error{Kind: KindNoHealthyUpstream, Cluster: c.cluster.spec.Name}

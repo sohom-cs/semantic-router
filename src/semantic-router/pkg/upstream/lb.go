@@ -3,6 +3,7 @@ package upstream
 import (
 	"container/heap"
 	"math/rand/v2"
+	"os"
 	"sync"
 	"sync/atomic"
 )
@@ -57,7 +58,10 @@ func newBalancer(cluster string, policy LBPolicy, rnd Rand) balancer {
 	case LBLeastRequest:
 		return newLeastRequest(rnd)
 	case LBLoadAware:
-		return &loadAware{cluster: cluster, rnd: rnd, fallback: newLeastRequest(rnd)}
+		return &loadAware{
+			cluster: cluster, rnd: rnd, fallback: newLeastRequest(rnd),
+			sessions: newSessionKeeper(os.Getenv(keepSessionEnv)),
+		}
 	}
 	b := &roundRobin{schedule: edfCache{seed: rnd.Uint64()}}
 	b.next.Store(rnd.Uint64())

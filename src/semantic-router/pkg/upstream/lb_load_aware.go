@@ -26,6 +26,8 @@ type loadAware struct {
 	cluster  string
 	rnd      Rand
 	fallback *leastRequest
+	// sessions is nil unless the experiment of lb_load_aware_session.go is on.
+	sessions *sessionKeeper
 }
 
 func (b *loadAware) pick(set *hostSet, telemetry TelemetryReader) *endpoint {
