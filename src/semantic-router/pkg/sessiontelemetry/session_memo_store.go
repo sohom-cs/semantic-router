@@ -25,17 +25,19 @@ type RouterSessionMemoStore interface {
 }
 
 // PutSessionMemo writes a memo to the shared state store, when one is
-// published and keeps memos. A failure is logged: the Router's own memory
-// still has the memo.
-func PutSessionMemo(name, key string, value []byte, ttl time.Duration) {
+// published and keeps memos. failed is true when that store returned an
+// error, which is logged too: the Router's own memory still has the memo.
+func PutSessionMemo(name, key string, value []byte, ttl time.Duration) (failed bool) {
 	store, release, ok := acquireMemoStore()
 	if !ok {
-		return
+		return false
 	}
 	defer release()
 	if err := store.PutMemo(name, key, value, ttl); err != nil {
 		logging.ComponentWarnEvent("router", "session_memo_write_failed", map[string]interface{}{"memo": name, "error": err.Error()})
+		return true
 	}
+	return false
 }
 
 // KeepSessionMemo has the shared state store keep a memo for another ttl. It
