@@ -226,7 +226,9 @@ func persistRouterSessionState(sessionID string) {
 		return
 	}
 	defer release()
-	snapshot, ok := GetRouterSessionSnapshot(sessionID, time.Now())
+	// Write what this Router just recorded. Reading the session as others see it
+	// here would drop that for a later turn another Router has stored.
+	snapshot, ok := routerSessionSnapshot(sessionID, time.Now(), true, false)
 	if !ok {
 		return
 	}
