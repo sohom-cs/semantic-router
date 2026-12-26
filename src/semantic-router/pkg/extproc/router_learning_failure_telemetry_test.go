@@ -95,6 +95,71 @@ func TestProtectionOnlyResponseFailuresReachRescueBeforeMinimumTurns(t *testing.
 	}
 }
 
+// The failures of an outage that is over do not move a session off its model.
+func TestProviderFailuresCountUntilTheModelAnswers(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		statuses []int
+		failed   int // failed outcomes
+		rescued  bool
+	}{
+		{name: "no failure"},
+		{name: "two failures", statuses: []int{503, 503}, rescued: true},
+		{name: "an answer after them", statuses: []int{503, 503, 200}},
+		{name: "another failure after the answer", statuses: []int{503, 503, 200, 429}},
+		{name: "a client's error is no answer", statuses: []int{503, 503, 400}, rescued: true},
+		{name: "a second outage", statuses: []int{503, 503, 200, 429, 503}, rescued: true},
+		{name: "failed outcomes stay", statuses: []int{200}, failed: 2, rescued: true},
+		{name: "a failed outcome and a failure", statuses: []int{503}, failed: 1, rescued: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			sessiontelemetry.ResetRouterSessionMemoryForTesting()
+			t.Cleanup(sessiontelemetry.ResetRouterSessionMemoryForTesting)
+			router := &OpenAIRouter{Config: routerLearningProtectionOnlyTestConfig(config.RouterLearningScopeConversation)}
+			router.Config.RouterLearning.Protection.Tuning.MinTurnsBeforeSwitch = extprocIntPtr(4)
+			decision := &config.Decision{Name: "reliability"}
+
+			// Another conversation meets the failures.
+			other := routerLearningRequestContext("other-session", "conversation")
+			other.RequestModel, other.VSRSelectedDecision, other.VSRSelectedDecisionName = "cheap", decision, decision.Name
+			for range test.failed {
+				router.routerLearningRuntimeState().recordModelExperience(decision.Name, 0, "cheap", routerLearningOutcomeFailed, 1)
+			}
+			for _, status := range test.statuses {
+				processLearningFailureHeaders(t, router, other, status)
+			}
+
+			ctx := routerLearningRequestContext("reliability-session", "conversation")
+			ctx.VSRSelectedDecision, ctx.VSRSelectedDecisionName = decision, decision.Name
+			refs := []config.ModelRef{{Model: "cheap"}, {Model: "frontier"}}
+			selCtx := &selection.SelectionContext{CandidateModels: refs, DecisionName: decision.Name}
+			choose := func(index int, scores map[string]float64) string {
+				chosen := &selection.SelectionResult{SelectedModel: refs[index].Model, Score: .9, Method: selection.MethodStatic, AllScores: scores}
+				outCtx, result, selected, _, err := router.applyRouterLearning(selCtx, chosen, &refs[index], ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				stageAgenticSessionDecision(outCtx, result, selected, ctx)
+				if err := commitAgenticSessionDecision(ctx); err != nil {
+					t.Fatal(err)
+				}
+				ctx.RequestModel = selected.Model
+				return selected.Model
+			}
+			if got := choose(0, map[string]float64{"cheap": .9, "frontier": .8}); got != "cheap" {
+				t.Fatalf("the session starts on %s, want cheap", got)
+			}
+			want := "cheap"
+			if test.rescued {
+				want = "frontier"
+			}
+			if got := choose(1, map[string]float64{"cheap": .8, "frontier": .9}); got != want {
+				t.Fatalf("the second turn goes to %s, want %s", got, want)
+			}
+		})
+	}
+}
+
 func TestProviderFailureObservationRespectsComponentModes(t *testing.T) {
 	for _, test := range []struct {
 		name           string

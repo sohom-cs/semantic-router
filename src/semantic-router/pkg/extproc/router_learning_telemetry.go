@@ -60,10 +60,15 @@ func (r *OpenAIRouter) observeRouterLearningUsageTelemetry(
 }
 
 func (r *OpenAIRouter) observeRouterLearningProviderStatus(ctx *RequestContext, statusCode int) {
-	if statusCode != 429 && statusCode < 500 {
+	answered := statusCode >= 200 && statusCode < 300
+	if !answered && statusCode != 429 && statusCode < 500 {
 		return
 	}
 	if !r.shouldObserveRouterLearningProviderFailure(ctx) {
+		return
+	}
+	if answered {
+		r.routerLearningRuntimeState().endFailureRun(requestDecisionStateKey(ctx), decisionTier(ctx), ctx.RequestModel)
 		return
 	}
 	r.routerLearningRuntimeState().recordModelTelemetry(
@@ -166,8 +171,29 @@ func (rt *routerLearningRuntime) recordModelTelemetryLocked(
 	}
 	if observation.ProviderFailureObserved {
 		exp.FailedCount++
+		exp.ProviderFailures++
+		exp.FailureRun++
 	}
 	exp.LastUpdated = time.Now()
+}
+
+// endFailureRun notes that the provider answered for model, in each of the
+// entries that recordModelTelemetry writes a failure to.
+func (rt *routerLearningRuntime) endFailureRun(decisionName string, decisionTier int, model string) {
+	if rt == nil {
+		return
+	}
+	rt.shared.mu.Lock()
+	defer rt.shared.mu.Unlock()
+	for _, key := range []routerLearningExperienceKey{
+		modelExperienceKey(decisionName, decisionTier, model),
+		modelExperienceKey("", decisionTier, model),
+		modelExperienceKey("", 0, model),
+	} {
+		if exp := rt.shared.experience[key]; exp != nil {
+			exp.FailureRun = 0
+		}
+	}
 }
 
 func updateRouterLearningEWMA(previous float64, observed float64) float64 {

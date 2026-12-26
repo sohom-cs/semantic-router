@@ -666,7 +666,8 @@ underpowered:
 
 - **Failure evidence.** With protection identity present, backend `429` and
   `5xx` responses supply failure observations, even when adaptation is
-  disabled. This doesn't enable adaptive model choice or quality updates.
+  disabled. This doesn't enable adaptive model choice or quality updates. Two
+  are enough, and they count until the model answers again.
 - **Not an outcome.** A correction or retry prompt alone is not an owned model
   outcome, though its signals can change the matched decision.
 - **Not failover.** Rescue needs another eligible proposal and enough

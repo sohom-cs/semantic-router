@@ -209,12 +209,17 @@ func cloneLearningOutcomeMetadata(values map[string]string) map[string]string {
 }
 
 type routerLearningModelExperience struct {
-	QualitySeed             float64
-	SeedWeight              float64
-	GoodFitCount            int
-	UnderpoweredCount       int
-	OverprovisionedCount    int
-	FailedCount             int
+	QualitySeed          float64
+	SeedWeight           float64
+	GoodFitCount         int
+	UnderpoweredCount    int
+	OverprovisionedCount int
+	// FailedCount holds failed outcomes and the provider's failures.
+	FailedCount int
+	// ProviderFailures is the provider's part of FailedCount, and FailureRun
+	// the provider's failures since the model last answered.
+	ProviderFailures        int
+	FailureRun              int
 	LatencyEWMA             float64
 	CacheHitEWMA            float64
 	CacheWriteEWMA          float64

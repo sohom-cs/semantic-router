@@ -356,7 +356,9 @@ func (r *OpenAIRouter) protectionRescueEvidence(
 	currentExp := r.learningExperience(ctx, decision, tier, current)
 	proposalExp := r.learningExperience(ctx, decision, tier, proposal)
 	currentWeak := currentExp.UnderpoweredCount >= 2 && currentExp.UnderpoweredCount > currentExp.GoodFitCount
-	currentUnreliable := currentExp.FailedCount >= 2
+	// A provider's failure counts until the model answers again: an outage
+	// that is over is no reason to give up its cache.
+	currentUnreliable := currentExp.FailedCount-currentExp.ProviderFailures+currentExp.FailureRun >= 2
 	if !currentWeak && !currentUnreliable {
 		return false
 	}
