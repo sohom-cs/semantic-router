@@ -154,6 +154,29 @@ func TestReachableRoutingRecipesIncludesAutoDefaultAndEntrypointRecipes(t *testi
 	}
 }
 
+// consumerScopes and the classifier build take the reachable recipes once, and
+// must scope the recipes that asking for each one does.
+func TestConsumerScopesAreTheDefaultAndTheReachableRecipes(t *testing.T) {
+	cfg := &RouterConfig{
+		Recipes: []RoutingRecipe{{Name: DefaultRecipeName}, {Name: "mapped"}, {Name: "nameless"}, {Name: "unmapped"}},
+		Entrypoints: []EntrypointMapping{
+			{ModelNames: []string{"vllm-sr/mapped"}, Recipe: "mapped"},
+			{ModelNames: []string{" "}, Recipe: "nameless"},
+		},
+	}
+	for _, reachable := range []RecipeName{"mapped", "unmapped"} {
+		cfg.Entrypoints[0].Recipe = reachable // the set is not kept from the call before
+		scopes, names := cfg.consumerScopes(), cfg.ReachableRecipeNames()
+		for i := range cfg.Recipes {
+			name := cfg.Recipes[i].Name
+			want := name == DefaultRecipeName || name == reachable
+			if _, scoped := scopes[name]; scoped != want || names[name] != want || cfg.IsRecipeReachableForRouting(name) != want {
+				t.Errorf("entrypoint to %s: recipe %s scoped %t, reachable %t, want %t", reachable, name, scoped, names[name], want)
+			}
+		}
+	}
+}
+
 func TestReachableRoutingRecipesAlwaysIncludesDefault(t *testing.T) {
 	cfg := &RouterConfig{
 		Recipes: []RoutingRecipe{{Name: DefaultRecipeName}},

@@ -71,10 +71,11 @@ func BuildRecipeClassifiers(cfg *config.RouterConfig, runtimeOptions ...RecipeRu
 		return set, nil
 	}
 
+	reachableRecipes := cfg.ReachableRecipeNames()
 	for i := range cfg.Recipes {
 		recipe := &cfg.Recipes[i]
 		scopedConfig := cfg.ConfigForRecipe(recipe)
-		reachable := cfg.IsRecipeReachableForRouting(recipe.Name)
+		reachable := reachableRecipes[recipe.Name]
 		var classifier *Classifier
 		var err error
 		if recipe.Name != set.defaultRecipe && !reachable {

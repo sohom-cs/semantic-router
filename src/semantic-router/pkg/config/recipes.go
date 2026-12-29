@@ -308,15 +308,25 @@ func (c *RouterConfig) ReachableRoutingRecipes() []*RoutingRecipe {
 	return recipes
 }
 
+// ReachableRecipeNames returns the names of ReachableRoutingRecipes as a set. A
+// caller that checks every recipe takes it once: finding the reachable recipes
+// reads all entrypoints and recipes, so IsRecipeReachableForRouting in such a
+// loop costs the square of their number.
+func (c *RouterConfig) ReachableRecipeNames() map[RecipeName]bool {
+	recipes := c.ReachableRoutingRecipes()
+	names := make(map[RecipeName]bool, len(recipes))
+	for _, recipe := range recipes {
+		if recipe != nil {
+			names[recipe.Name] = true
+		}
+	}
+	return names
+}
+
 // IsRecipeReachableForRouting reports whether a normalized recipe can be
 // selected by a request-facing model name.
 func (c *RouterConfig) IsRecipeReachableForRouting(name RecipeName) bool {
-	for _, recipe := range c.ReachableRoutingRecipes() {
-		if recipe != nil && recipe.Name == name {
-			return true
-		}
-	}
-	return false
+	return c.ReachableRecipeNames()[name]
 }
 
 // ConfigForRecipe returns an immutable routing view over the shared router

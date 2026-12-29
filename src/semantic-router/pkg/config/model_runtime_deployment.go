@@ -189,9 +189,10 @@ func (c *RouterConfig) consumerScopes() map[RecipeName]*RouterConfig {
 		scopes[recipe] = c
 		return scopes
 	}
+	reachable := c.ReachableRecipeNames()
 	for i := range c.Recipes {
 		recipe := &c.Recipes[i]
-		if recipe.Name == DefaultRecipeName || c.IsRecipeReachableForRouting(recipe.Name) {
+		if recipe.Name == DefaultRecipeName || reachable[recipe.Name] {
 			scopes[recipe.Name] = c.ConfigForRecipe(recipe)
 		}
 	}
